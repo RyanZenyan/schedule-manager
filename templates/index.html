@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日程管理系统</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body>
+    <!-- 登录模态框 -->
+    <div id="loginModal" class="modal" style="display: block;">
+        <div class="modal-content">
+            <h2><i class="fas fa-sign-in-alt"></i> 用户登录</h2>
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="userKey">用户密钥 (User Key)</label>
+                    <input type="text" id="userKey" placeholder="请输入您的 user_key (UUID)" required>
+                    <small>使用 user_key 作为用户名登录</small>
+                </div>
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">登录</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 主界面（登录后显示） -->
+    <div id="mainContainer" class="container" style="display: none;">
+        <header>
+            <h1><i class="fas fa-calendar-alt"></i> 日程管理系统</h1>
+            <div class="header-actions">
+                <div id="userInfo" style="display: flex; align-items: center; gap: 15px; margin-right: 15px;">
+                    <span id="userKeyDisplay" style="color: white; font-size: 14px;"></span>
+                    <span id="adminBadge" class="badge" style="background: #ffd700; color: #333; display: none;">管理员</span>
+                    <button onclick="logout()" class="btn btn-secondary" style="padding: 8px 15px;">
+                        <i class="fas fa-sign-out-alt"></i> 退出
+                    </button>
+                </div>
+                <button onclick="showAddModal()" class="btn btn-primary" id="addScheduleBtn">
+                    <i class="fas fa-plus"></i> 添加日程
+                </button>
+                <button onclick="showCreateUserModal()" class="btn btn-secondary" id="createUserBtn" style="display: none;">
+                    <i class="fas fa-user-plus"></i> 创建用户
+                </button>
+                <a href="#" onclick="generateImage(); return false;" class="btn btn-secondary">
+                    <i class="fas fa-image"></i> 生成图片
+                </a>
+            </div>
+        </header>
+
+        <div class="filters">
+            <div class="filter-group">
+                <label>查询日期:</label>
+                <input type="date" id="queryDate" value="">
+            </div>
+            <div class="filter-group">
+                <label>事件类型:</label>
+                <select id="eventType">
+                    <option value="">全部</option>
+                    <option value="general">常规</option>
+                    <option value="birthday">生日</option>
+                    <option value="anniversary">纪念日</option>
+                    <option value="festival">节日</option>
+                    <option value="important_work">重要工作</option>
+                </select>
+            </div>
+            <button onclick="loadSchedules()" class="btn btn-primary">
+                <i class="fas fa-search"></i> 查询
+            </button>
+        </div>
+
+        <div class="schedule-list">
+            <h2><i class="fas fa-list"></i> 日程列表</h2>
+            <div id="scheduleContainer">
+                <!-- 日程将通过JavaScript动态加载 -->
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建用户模态框（仅管理员） -->
+    <div id="createUserModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeCreateUserModal()">&times;</span>
+            <h2><i class="fas fa-user-plus"></i> 创建新用户</h2>
+            <div id="newUserInfo" style="display: none; padding: 15px; background: #e8f5e9; border-radius: 8px; margin-bottom: 20px;">
+                <p><strong>新用户已创建！</strong></p>
+                <p>用户密钥 (User Key): <code id="newUserKey" style="background: white; padding: 5px 10px; border-radius: 4px; font-size: 14px;"></code></p>
+                <button onclick="copyUserKey()" class="btn btn-primary" style="margin-top: 10px;">
+                    <i class="fas fa-copy"></i> 复制密钥
+                </button>
+            </div>
+            <form id="createUserForm">
+                <div class="form-actions">
+                    <button type="button" onclick="closeCreateUserModal()" class="btn btn-secondary">关闭</button>
+                    <button type="submit" class="btn btn-primary">创建用户</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 添加/编辑日程模态框 -->
+    <div id="scheduleModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="closeModal()">&times;</span>
+            <h2 id="modalTitle">添加新日程</h2>
+            <form id="scheduleForm">
+                <input type="hidden" id="scheduleId">
+                
+                <div class="form-group">
+                    <label for="title">标题 *</label>
+                    <input type="text" id="title" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="content">内容 *</label>
+                    <textarea id="content" rows="3" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="notes">备注</label>
+                    <textarea id="notes" rows="2"></textarea>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="start_time">开始时间 *</label>
+                        <input type="datetime-local" id="start_time" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="end_time">结束时间 *</label>
+                        <input type="datetime-local" id="end_time" required>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="event_type">事件类型</label>
+                        <select id="event_type">
+                            <option value="general">常规</option>
+                            <option value="birthday">生日</option>
+                            <option value="anniversary">纪念日</option>
+                            <option value="festival">节日</option>
+                            <option value="important_work">重要工作</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="recurrence_type">重复类型</label>
+                        <select id="recurrence_type" onchange="toggleRecurrenceOptions()">
+                            <option value="none">不重复</option>
+                            <option value="daily">每天</option>
+                            <option value="weekly">每周</option>
+                            <option value="monthly">每月</option>
+                            <option value="yearly">每年</option>
+                            <option value="interval_days">每 N 天</option>
+                            <option value="interval_months">每 N 个月</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div id="recurrenceOptions" style="display: none;">
+                    <!-- 每周重复选项 -->
+                    <div id="weeklyOptions" class="recurrence-option">
+                        <div class="form-group">
+                            <label>每周重复选项</label>
+                            <div class="weekdays">
+                                <label><input type="checkbox" name="weekday" value="0"> 一</label>
+                                <label><input type="checkbox" name="weekday" value="1"> 二</label>
+                                <label><input type="checkbox" name="weekday" value="2"> 三</label>
+                                <label><input type="checkbox" name="weekday" value="3"> 四</label>
+                                <label><input type="checkbox" name="weekday" value="4"> 五</label>
+                                <label><input type="checkbox" name="weekday" value="5"> 六</label>
+                                <label><input type="checkbox" name="weekday" value="6"> 日</label>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 每月重复选项 -->
+                    <div id="monthlyOptions" class="recurrence-option">
+                        <div class="form-group">
+                            <label for="monthly_day">每月第几天 (1-31)</label>
+                            <input type="number" id="monthly_day" min="1" max="31" value="1">
+                        </div>
+                    </div>
+                    
+                    <!-- 每 N 天重复选项 -->
+                    <div id="intervalDaysOptions" class="recurrence-option">
+                        <div class="form-group">
+                            <label for="interval_days">间隔天数</label>
+                            <input type="number" id="interval_days" min="1" value="90" placeholder="例如：90 表示每90天">
+                            <small>例如：90 表示每 90 天提醒一次</small>
+                        </div>
+                    </div>
+                    
+                    <!-- 每 N 个月重复选项 -->
+                    <div id="intervalMonthsOptions" class="recurrence-option">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="interval_months">间隔月数</label>
+                                <input type="number" id="interval_months" min="1" value="2" placeholder="例如：2 表示每2个月">
+                            </div>
+                            <div class="form-group">
+                                <label for="interval_months_day">每月第几天 (1-31)</label>
+                                <input type="number" id="interval_months_day" min="1" max="31" value="1">
+                            </div>
+                        </div>
+                        <small>例如：每 2 个月的 15 号提醒一次</small>
+                    </div>
+                </div>
+
+                <div class="form-actions">
+                    <button type="button" onclick="closeModal()" class="btn btn-secondary">取消</button>
+                    <button type="submit" class="btn btn-primary">保存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // 用户状态管理
+        let currentUser = null;
+        let currentUserKey = null;
+
+        // 初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            // 检查是否已登录
+            const savedUserKey = localStorage.getItem('user_key');
+            if (savedUserKey) {
+                loginWithKey(savedUserKey);
+            } else {
+                document.getElementById('loginModal').style.display = 'block';
+            }
+
+            // 设置默认日期为今天
+            document.getElementById('queryDate').value = new Date().toISOString().split('T')[0];
+        });
+
+        // 登录表单提交
+        document.getElementById('loginForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            const userKey = document.getElementById('userKey').value.trim();
+            if (userKey) {
+                await loginWithKey(userKey);
+            }
+        });
+
+        // 使用user_key登录
+        async function loginWithKey(userKey) {
+            try {
+                const response = await fetch('/api/users/login', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ user_key: userKey })
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    currentUser = data.user;
+                    currentUserKey = userKey;
+                    localStorage.setItem('user_key', userKey);
+                    
+                    // 显示主界面
+                    document.getElementById('loginModal').style.display = 'none';
+                    document.getElementById('mainContainer').style.display = 'block';
+                    
+                    // 更新用户信息显示
+                    document.getElementById('userKeyDisplay').textContent = `用户: ${userKey.substring(0, 8)}...`;
+                    
+                    // 如果是管理员，显示管理员功能
+                    if (currentUser.is_admin) {
+                        document.getElementById('adminBadge').style.display = 'inline-block';
+                        document.getElementById('createUserBtn').style.display = 'inline-block';
+                    }
+                    
+                    // 加载日程
+                    loadSchedules();
+                } else {
+                    Swal.fire('登录失败', data.error, 'error');
+                }
+            } catch (error) {
+                Swal.fire('错误', '登录失败: ' + error.message, 'error');
+            }
+        }
+
+        // 退出登录
+        function logout() {
+            localStorage.removeItem('user_key');
+            currentUser = null;
+            currentUserKey = null;
+            document.getElementById('mainContainer').style.display = 'none';
+            document.getElementById('loginModal').style.display = 'block';
+            document.getElementById('userKey').value = '';
+        }
+
+        // 获取API URL（自动添加user_key参数）
+        function getApiUrl(endpoint, params = {}) {
+            const url = new URL(endpoint, window.location.origin);
+            params.user_key = currentUserKey;
+            Object.keys(params).forEach(key => {
+                if (params[key] !== null && params[key] !== undefined && params[key] !== '') {
+                    url.searchParams.append(key, params[key]);
+                }
+            });
+            return url.toString();
+        }
+
+        // 加载日程（使用日期参数）
+        async function loadSchedules() {
+            if (!currentUserKey) return;
+
+            const queryDate = document.getElementById('queryDate').value;
+            const eventType = document.getElementById('eventType').value;
+            
+            if (!queryDate) {
+                Swal.fire('提示', '请选择查询日期', 'info');
+                return;
+            }
+
+            const params = { date: queryDate };
+            if (eventType) params.event_type = eventType;
+            
+            const url = getApiUrl('/api/schedules', params);
+
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    renderSchedules(data.schedules, queryDate);
+                } else {
+                    if (response.status === 401) {
+                        Swal.fire('认证失败', '请重新登录', 'error').then(() => logout());
+                    } else {
+                        Swal.fire('错误', data.error, 'error');
+                    }
+                }
+            } catch (error) {
+                Swal.fire('错误', '加载日程失败', 'error');
+            }
+        }
+
+        // 渲染日程
+        function renderSchedules(schedules, queryDate) {
+            const container = document.getElementById('scheduleContainer');
+            
+            if (schedules.length === 0) {
+                container.innerHTML = `<p class="empty">${queryDate} 没有找到日程</p>`;
+                return;
+            }
+
+            let html = '';
+            schedules.forEach(schedule => {
+                const eventTypeText = {
+                    'general': '常规',
+                    'birthday': '生日',
+                    'anniversary': '纪念日',
+                    'festival': '节日',
+                    'important_work': '重要工作'
+                }[schedule.event_type] || '常规';
+
+                // 生成重复类型文本
+                let recurrenceText = '不重复';
+                if (schedule.recurrence_type === 'none') {
+                    recurrenceText = '不重复';
+                } else if (schedule.recurrence_type === 'daily') {
+                    recurrenceText = '每天重复';
+                } else if (schedule.recurrence_type === 'weekly') {
+                    recurrenceText = '每周重复';
+                } else if (schedule.recurrence_type === 'monthly') {
+                    recurrenceText = '每月重复';
+                } else if (schedule.recurrence_type === 'yearly') {
+                    recurrenceText = '每年重复';
+                } else if (schedule.recurrence_type === 'interval_days') {
+                    const interval = schedule.recurrence_data?.interval_days || 1;
+                    recurrenceText = `每 ${interval} 天重复`;
+                } else if (schedule.recurrence_type === 'interval_months') {
+                    const interval = schedule.recurrence_data?.interval_months || 1;
+                    const day = schedule.recurrence_data?.day || 1;
+                    recurrenceText = `每 ${interval} 个月重复（每月${day}号）`;
+                }
+
+                html += `
+                <div class="schedule-item" data-id="${schedule.id}">
+                    <div class="schedule-header">
+                        <h3>${schedule.title}</h3>
+                        <div class="schedule-actions">
+                            <button onclick="editSchedule(${schedule.id})" class="btn-icon">
+                                <i class="fas fa-edit"></i>
+                            </button>
+                            <button onclick="deleteSchedule(${schedule.id})" class="btn-icon">
+                                <i class="fas fa-trash"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="schedule-body">
+                        <p><strong>内容:</strong> ${schedule.content}</p>
+                        ${schedule.notes ? `<p><strong>备注:</strong> ${schedule.notes}</p>` : ''}
+                        <div class="schedule-details">
+                            <span class="badge badge-${schedule.event_type}">${eventTypeText}</span>
+                            <span class="badge">${recurrenceText}</span>
+                            <span><i class="far fa-clock"></i> ${schedule.start_time.slice(0, 16)}</span>
+                            <span><i class="fas fa-arrow-right"></i> ${schedule.end_time.slice(0, 16)}</span>
+                        </div>
+                    </div>
+                </div>
+                `;
+            });
+            
+            container.innerHTML = html;
+        }
+
+        // 显示添加模态框
+        function showAddModal() {
+            if (!currentUserKey) {
+                Swal.fire('提示', '请先登录', 'info');
+                return;
+            }
+            document.getElementById('modalTitle').textContent = '添加新日程';
+            document.getElementById('scheduleForm').reset();
+            document.getElementById('scheduleId').value = '';
+            document.getElementById('recurrence_type').value = 'none';
+            document.getElementById('recurrenceOptions').style.display = 'none';
+            document.querySelectorAll('.recurrence-option').forEach(el => {
+                el.style.display = 'none';
+            });
+            document.getElementById('start_time').value = new Date().toISOString().slice(0, 16);
+            document.getElementById('end_time').value = new Date(Date.now() + 3600000).toISOString().slice(0, 16);
+            document.getElementById('scheduleModal').style.display = 'block';
+        }
+
+        // 显示编辑模态框
+        async function editSchedule(id) {
+            try {
+                const url = getApiUrl(`/api/schedules/${id}`);
+                const response = await fetch(url);
+                const data = await response.json();
+                
+                if (data.success) {
+                    const schedule = data.schedule;
+                    const recurrenceData = schedule.recurrence_data || {};
+                    
+                    document.getElementById('modalTitle').textContent = '编辑日程';
+                    document.getElementById('scheduleId').value = schedule.id;
+                    document.getElementById('title').value = schedule.title;
+                    document.getElementById('content').value = schedule.content;
+                    document.getElementById('notes').value = schedule.notes || '';
+                    document.getElementById('start_time').value = schedule.start_time.slice(0, 16);
+                    document.getElementById('end_time').value = schedule.end_time.slice(0, 16);
+                    document.getElementById('event_type').value = schedule.event_type;
+                    document.getElementById('recurrence_type').value = schedule.recurrence_type;
+                    
+                    // 加载重复选项数据
+                    if (schedule.recurrence_type === 'weekly') {
+                        const weekdays = recurrenceData.weekdays || [];
+                        document.querySelectorAll('input[name="weekday"]').forEach(cb => {
+                            cb.checked = weekdays.includes(parseInt(cb.value));
+                        });
+                    } else if (schedule.recurrence_type === 'monthly') {
+                        document.getElementById('monthly_day').value = recurrenceData.day || new Date(schedule.start_time).getDate();
+                    } else if (schedule.recurrence_type === 'interval_days') {
+                        document.getElementById('interval_days').value = recurrenceData.interval_days || 90;
+                    } else if (schedule.recurrence_type === 'interval_months') {
+                        document.getElementById('interval_months').value = recurrenceData.interval_months || 2;
+                        document.getElementById('interval_months_day').value = recurrenceData.day || new Date(schedule.start_time).getDate();
+                    }
+                    
+                    toggleRecurrenceOptions();
+                    document.getElementById('scheduleModal').style.display = 'block';
+                } else {
+                    if (response.status === 401) {
+                        Swal.fire('认证失败', '请重新登录', 'error').then(() => logout());
+                    } else {
+                        Swal.fire('错误', data.error, 'error');
+                    }
+                }
+            } catch (error) {
+                Swal.fire('错误', '加载日程失败', 'error');
+            }
+        }
+
+        // 切换重复选项
+        function toggleRecurrenceOptions() {
+            const type = document.getElementById('recurrence_type').value;
+            const options = document.getElementById('recurrenceOptions');
+            
+            document.querySelectorAll('.recurrence-option').forEach(el => {
+                el.style.display = 'none';
+            });
+            
+            if (type === 'weekly') {
+                options.style.display = 'block';
+                document.getElementById('weeklyOptions').style.display = 'block';
+            } else if (type === 'monthly') {
+                options.style.display = 'block';
+                document.getElementById('monthlyOptions').style.display = 'block';
+            } else if (type === 'interval_days') {
+                options.style.display = 'block';
+                document.getElementById('intervalDaysOptions').style.display = 'block';
+            } else if (type === 'interval_months') {
+                options.style.display = 'block';
+                document.getElementById('intervalMonthsOptions').style.display = 'block';
+            } else {
+                options.style.display = 'none';
+            }
+        }
+
+        // 删除日程
+        async function deleteSchedule(id) {
+            const result = await Swal.fire({
+                title: '确定删除吗？',
+                text: "删除后无法恢复",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#d33',
+                cancelButtonColor: '#3085d6',
+                confirmButtonText: '删除',
+                cancelButtonText: '取消'
+            });
+
+            if (result.isConfirmed) {
+                try {
+                    const url = getApiUrl(`/api/schedules/${id}`);
+                    const response = await fetch(url, {
+                        method: 'DELETE'
+                    });
+                    const data = await response.json();
+                    
+                    if (data.success) {
+                        Swal.fire('成功', '日程已删除', 'success');
+                        loadSchedules();
+                    } else {
+                        if (response.status === 401) {
+                            Swal.fire('认证失败', '请重新登录', 'error').then(() => logout());
+                        } else {
+                            Swal.fire('错误', data.error, 'error');
+                        }
+                    }
+                } catch (error) {
+                    Swal.fire('错误', '删除失败', 'error');
+                }
+            }
+        }
+
+        // 提交表单
+        document.getElementById('scheduleForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            const formData = {
+                user_key: currentUserKey,
+                title: document.getElementById('title').value,
+                content: document.getElementById('content').value,
+                notes: document.getElementById('notes').value,
+                start_time: document.getElementById('start_time').value + ':00',
+                end_time: document.getElementById('end_time').value + ':00',
+                event_type: document.getElementById('event_type').value,
+                recurrence_type: document.getElementById('recurrence_type').value
+            };
+
+            // 处理重复数据
+            if (formData.recurrence_type === 'weekly') {
+                const weekdays = Array.from(document.querySelectorAll('input[name="weekday"]:checked'))
+                    .map(cb => parseInt(cb.value));
+                if (weekdays.length > 0) {
+                    formData.recurrence_data = { weekdays };
+                }
+            } else if (formData.recurrence_type === 'monthly') {
+                const day = parseInt(document.getElementById('monthly_day').value) || 1;
+                formData.recurrence_data = { day: Math.max(1, Math.min(31, day)) };
+            } else if (formData.recurrence_type === 'interval_days') {
+                const intervalDays = parseInt(document.getElementById('interval_days').value) || 1;
+                formData.recurrence_data = { interval_days: Math.max(1, intervalDays) };
+            } else if (formData.recurrence_type === 'interval_months') {
+                const intervalMonths = parseInt(document.getElementById('interval_months').value) || 1;
+                const day = parseInt(document.getElementById('interval_months_day').value) || 1;
+                formData.recurrence_data = {
+                    interval_months: Math.max(1, intervalMonths),
+                    day: Math.max(1, Math.min(31, day))
+                };
+            }
+
+            const scheduleId = document.getElementById('scheduleId').value;
+            const method = scheduleId ? 'PUT' : 'POST';
+            const url = scheduleId ? getApiUrl(`/api/schedules/${scheduleId}`) : getApiUrl('/api/schedules');
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(formData)
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    Swal.fire('成功', scheduleId ? '日程已更新' : '日程已添加', 'success');
+                    closeModal();
+                    loadSchedules();
+                } else {
+                    if (response.status === 401) {
+                        Swal.fire('认证失败', '请重新登录', 'error').then(() => logout());
+                    } else {
+                        Swal.fire('错误', data.error, 'error');
+                    }
+                }
+            } catch (error) {
+                Swal.fire('错误', '保存失败', 'error');
+            }
+        });
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('scheduleModal').style.display = 'none';
+        }
+
+        // 显示创建用户模态框
+        function showCreateUserModal() {
+            document.getElementById('createUserModal').style.display = 'block';
+            document.getElementById('newUserInfo').style.display = 'none';
+            document.getElementById('createUserForm').reset();
+        }
+
+        // 关闭创建用户模态框
+        function closeCreateUserModal() {
+            document.getElementById('createUserModal').style.display = 'none';
+        }
+
+        // 创建用户表单提交
+        document.getElementById('createUserForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            try {
+                const url = getApiUrl('/api/users');
+                const response = await fetch(url, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ user_key: currentUserKey })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    const newUserKey = data.user.user_key;
+                    document.getElementById('newUserKey').textContent = newUserKey;
+                    document.getElementById('newUserInfo').style.display = 'block';
+                } else {
+                    if (response.status === 401 || response.status === 403) {
+                        Swal.fire('权限不足', '只有管理员可以创建用户', 'error');
+                    } else {
+                        Swal.fire('错误', data.error, 'error');
+                    }
+                }
+            } catch (error) {
+                Swal.fire('错误', '创建用户失败', 'error');
+            }
+        });
+
+        // 复制用户密钥
+        function copyUserKey() {
+            const userKey = document.getElementById('newUserKey').textContent;
+            navigator.clipboard.writeText(userKey).then(() => {
+                Swal.fire('成功', '用户密钥已复制到剪贴板', 'success');
+            });
+        }
+
+        // 生成图片
+        async function generateImage() {
+            if (!currentUserKey) {
+                Swal.fire('提示', '请先登录', 'info');
+                return;
+            }
+            
+            const days = 7;
+            const theme = 'light';
+            const url = getApiUrl('/api/schedules/image', { days, theme });
+            window.open(url, '_blank');
+        }
+
+        // 点击模态框外部关闭
+        window.onclick = function(event) {
+            const scheduleModal = document.getElementById('scheduleModal');
+            const createUserModal = document.getElementById('createUserModal');
+            if (event.target == scheduleModal) {
+                closeModal();
+            }
+            if (event.target == createUserModal) {
+                closeCreateUserModal();
+            }
+        }
+    </script>
+</body>
+</html>

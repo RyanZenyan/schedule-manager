@@ -1,0 +1,24 @@
+version: '3.8'
+
+services:
+  web:
+    build: .
+    container_name: schedule-manager
+    ports:
+      - "5001:5000"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=sqlite:////app/data/schedules.db
+      - SECRET_KEY=dev-secret-key-for-local-testing
+      - PYTHONUNBUFFERED=1
+    volumes:
+      - .:/app  # 挂载代码，方便开发
+      - ./data:/app/data  # 挂载数据库文件，数据持久化
+      - ./static/fonts:/app/static/fonts  # 挂载字体
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5001/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s

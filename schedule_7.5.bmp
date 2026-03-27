@@ -1,0 +1,4 @@
+{
+  "error": "'ImageDraw' object has no attribute 'textsize'",
+  "success": false
+}

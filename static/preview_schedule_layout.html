@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日程图片布局预览 - 4.2寸 / 7.5寸</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&display=swap">
+  <style>
+    :root {
+      /* 墨水屏纸感基底 */
+      --paper: #f6f4f0;
+      --paper-warm: #faf8f5;
+      --ink: #1a1a1a;
+      --ink-light: #4a4a4a;
+      --ink-muted: #7a7a7a;
+      --rule: #d4d0c8;
+      --rule-strong: #2c2c2c;
+      /* 事件类型色条（可转为灰度用于单色墨水屏） */
+      --accent-work: #2d5a7b;
+      --accent-meeting: #5b7a4a;
+      --accent-life: #8b6b5c;
+      --accent-bd: #9b5c6b;
+      /* 今日高亮 */
+      --today-bg: #1a1a1a;
+      --today-fg: #f6f4f0;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background: linear-gradient(165deg, #1e2329 0%, #2a2f36 50%, #1e2329 100%);
+      min-height: 100vh;
+      padding: 28px 24px 48px;
+      color: var(--ink);
+    }
+    .page-header {
+      margin-bottom: 24px;
+    }
+    .page-header h1 {
+      color: #f0eeea;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+    }
+    .page-header .sub {
+      color: #8a8e93;
+      font-size: 13px;
+      margin-top: 4px;
+      font-weight: 400;
+    }
+    .screens {
+      display: flex;
+      gap: 40px;
+      flex-wrap: wrap;
+      align-items: flex-start;
+    }
+
+    /* 设备外框 */
+    .device {
+      position: relative;
+    }
+    .device .label {
+      font-size: 11px;
+      font-weight: 500;
+      color: #b0b4b8;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .device .label .badge {
+      background: rgba(255,255,255,0.08);
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 10px;
+      color: #9ca0a4;
+    }
+    .eink {
+      background: var(--paper);
+      border: 1px solid var(--rule-strong);
+      box-shadow:
+        0 0 0 6px #252a30,
+        0 8px 24px rgba(0,0,0,0.35),
+        inset 0 1px 0 rgba(255,255,255,0.06);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    /* ========== 4.2 寸 400x300 ========== */
+    .size-42 {
+      width: 400px;
+      height: 300px;
+      padding: 10px 10px 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .size-42 .section-today {
+      flex: 1;
+      min-height: 0;
+      padding: 0 0 8px 0;
+      margin-bottom: 8px;
+      border-bottom: 2px solid var(--rule-strong);
+      overflow: hidden;
+    }
+    .size-42 .section-today .head {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+    .size-42 .section-today .head .date {
+      color: var(--ink);
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: none;
+      margin-left: 4px;
+    }
+    .size-42 .card {
+      border-left: 3px solid var(--accent-work);
+      padding: 5px 8px 6px 8px;
+      margin-bottom: 4px;
+      font-size: 10px;
+      background: var(--paper-warm);
+      border-radius: 0 2px 2px 0;
+      position: relative;
+    }
+    .size-42 .card.card-life { border-left-color: var(--accent-life); }
+    .size-42 .card.card-bd { border-left-color: var(--accent-bd); }
+    .size-42 .card.card-mt { border-left-color: var(--accent-meeting); }
+    .size-42 .card:last-child { margin-bottom: 0; }
+    .size-42 .card .time {
+      font-weight: 600;
+      font-size: 9px;
+      color: var(--ink-light);
+      letter-spacing: 0.03em;
+    }
+    .size-42 .card .title { font-weight: 600; margin: 2px 0 1px; font-size: 10px; }
+    .size-42 .card .notes { color: var(--ink-muted); font-size: 9px; line-height: 1.35; }
+    .size-42 .section-week {
+      padding: 6px 0 0 0;
+      min-height: 70px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      overflow: hidden;
+    }
+    .size-42 .section-week .head {
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      padding-bottom: 4px;
+      margin-bottom: 4px;
+      border-bottom: 1px dashed var(--rule);
+    }
+    .size-42 .day-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 9px;
+      min-height: 11px;
+      padding: 2px 0;
+    }
+    .size-42 .day-row .d {
+      width: 32px;
+      flex-shrink: 0;
+      font-weight: 600;
+      color: var(--ink);
+    }
+    .size-42 .day-row .t {
+      flex: 1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      color: var(--ink-light);
+    }
+
+    /* ========== 7.5 寸 800x640 ========== */
+    .size-75 {
+      width: 800px;
+      height: 640px;
+      padding: 16px;
+      display: flex;
+      gap: 16px;
+    }
+    .size-75 .left {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+      padding-right: 4px;
+    }
+    .size-75 .section-today {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      padding-bottom: 12px;
+      margin-bottom: 12px;
+      border-bottom: 2px solid var(--rule-strong);
+    }
+    .size-75 .section-today .head {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .size-75 .section-today .head .date {
+      color: var(--ink);
+      font-weight: 700;
+      letter-spacing: 0;
+      text-transform: none;
+      margin-left: 6px;
+    }
+    .size-75 .card {
+      border-left: 4px solid var(--accent-work);
+      padding: 8px 10px 9px 10px;
+      margin-bottom: 6px;
+      font-size: 13px;
+      background: var(--paper-warm);
+      border-radius: 0 3px 3px 0;
+    }
+    .size-75 .card.card-life { border-left-color: var(--accent-life); }
+    .size-75 .card.card-bd { border-left-color: var(--accent-bd); }
+    .size-75 .card.card-mt { border-left-color: var(--accent-meeting); }
+    .size-75 .card .time { font-size: 11px; font-weight: 600; color: var(--ink-light); letter-spacing: 0.02em; }
+    .size-75 .card .title { font-weight: 600; margin: 3px 0 2px; }
+    .size-75 .card .notes { font-size: 11px; color: var(--ink-muted); line-height: 1.4; }
+    .size-75 .section-week {
+      padding-top: 8px;
+      min-height: 150px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .size-75 .section-week .head {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--ink-muted);
+      text-transform: uppercase;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+      border-bottom: 1px dashed var(--rule);
+    }
+    .size-75 .day-row { font-size: 12px; min-height: 22px; gap: 10px; padding: 3px 0; }
+    .size-75 .day-row .d { width: 40px; }
+
+    /* 右侧：日期 + 月历 */
+    .size-75 .right {
+      width: 200px;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 12px 10px;
+      background: var(--paper-warm);
+      border-radius: 4px;
+      border: 1px solid var(--rule);
+    }
+    .size-75 .today-date {
+      text-align: center;
+      padding: 12px 8px 14px;
+      border-bottom: 2px solid var(--rule-strong);
+    }
+    .size-75 .today-date .day-num {
+      font-size: 36px;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--ink);
+      letter-spacing: -0.02em;
+    }
+    .size-75 .today-date .month-year {
+      font-size: 12px;
+      color: var(--ink-light);
+      margin-top: 4px;
+    }
+    .size-75 .today-date .weekday {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--ink-muted);
+      margin-top: 2px;
+      letter-spacing: 0.04em;
+    }
+    .size-75 .month-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-align: center;
+      color: var(--ink);
+      letter-spacing: 0.02em;
+    }
+    .size-75 .cal {
+      font-size: 11px;
+      border-collapse: separate;
+      border-spacing: 1px;
+      width: 100%;
+    }
+    .size-75 .cal th {
+      text-align: center;
+      padding: 4px 2px;
+      font-weight: 600;
+      color: var(--ink-muted);
+      font-size: 10px;
+      letter-spacing: 0.02em;
+    }
+    .size-75 .cal td {
+      text-align: center;
+      padding: 5px 2px;
+      border-radius: 3px;
+      color: var(--ink);
+      font-weight: 500;
+    }
+    .size-75 .cal .sun { color: var(--ink-muted); }
+    .size-75 .cal .curr {
+      background: var(--today-bg);
+      color: var(--today-fg);
+      font-weight: 700;
+    }
+
+    /* 底部说明 */
+    .foot {
+      margin-top: 28px;
+      padding: 16px 18px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 8px;
+      color: #9ca0a4;
+      font-size: 12px;
+      max-width: 840px;
+      line-height: 1.65;
+    }
+    .foot strong { color: #c8ccd0; }
+  </style>
+</head>
+<body>
+  <header class="page-header">
+    <h1>日程图片布局预览</h1>
+    <p class="sub">4.2寸 400×300 ｜ 7.5寸 800×640 · 样式优化版，供确认后再改生成代码</p>
+  </header>
+
+  <div class="screens">
+    <!-- 4.2 寸 -->
+    <div class="device">
+      <div class="label"><span class="badge">4.2"</span> 400×300</div>
+      <div class="eink size-42">
+        <div class="section-today">
+          <div class="head">今天 <span class="date">1月10日 周五</span></div>
+          <div class="card card-mt">
+            <div class="time">09:00 － 10:00</div>
+            <div class="title">团队周会</div>
+            <div class="notes">需要准备上周工作总结</div>
+          </div>
+          <div class="card">
+            <div class="time">14:00 － 15:30</div>
+            <div class="title">客户需求评审</div>
+            <div class="notes">会议链接稍后发出</div>
+          </div>
+          <div class="card card-life">
+            <div class="time">18:00 － 19:00</div>
+            <div class="title">健身</div>
+            <div class="notes">—</div>
+          </div>
+        </div>
+        <div class="section-week">
+          <div class="head">后 6 天 · 仅标题</div>
+          <div class="day-row"><span class="d">1/11</span><span class="t">每日晨会、项目同步</span></div>
+          <div class="day-row"><span class="d">1/12</span><span class="t">周会、读书会</span></div>
+          <div class="day-row"><span class="d">1/13</span><span class="t">朋友生日</span></div>
+          <div class="day-row"><span class="d">1/14</span><span class="t">每日晨会、产品评审</span></div>
+          <div class="day-row"><span class="d">1/15</span><span class="t">周会</span></div>
+          <div class="day-row"><span class="d">1/16</span><span class="t">休息</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 7.5 寸 -->
+    <div class="device">
+      <div class="label"><span class="badge">7.5"</span> 800×640</div>
+      <div class="eink size-75">
+        <div class="left">
+          <div class="section-today">
+            <div class="head">今天 <span class="date">1月10日 周五</span></div>
+            <div style="flex:1; overflow:auto;">
+              <div class="card card-mt">
+                <div class="time">09:00 － 10:00</div>
+                <div class="title">团队周会</div>
+                <div class="notes">需要准备上周工作总结</div>
+              </div>
+              <div class="card">
+                <div class="time">14:00 － 15:30</div>
+                <div class="title">客户需求评审</div>
+                <div class="notes">会议链接稍后发出</div>
+              </div>
+              <div class="card card-life">
+                <div class="time">18:00 － 19:00</div>
+                <div class="title">健身</div>
+                <div class="notes">—</div>
+              </div>
+            </div>
+          </div>
+          <div class="section-week">
+            <div class="head">后 6 天 · 仅标题</div>
+            <div class="day-row"><span class="d">1/11</span><span class="t">每日晨会、项目同步</span></div>
+            <div class="day-row"><span class="d">1/12</span><span class="t">周会、读书会</span></div>
+            <div class="day-row"><span class="d">1/13</span><span class="t">朋友生日</span></div>
+            <div class="day-row"><span class="d">1/14</span><span class="t">每日晨会、产品评审</span></div>
+            <div class="day-row"><span class="d">1/15</span><span class="t">周会</span></div>
+            <div class="day-row"><span class="d">1/16</span><span class="t">休息</span></div>
+          </div>
+        </div>
+        <div class="right">
+          <div class="today-date">
+            <div class="day-num">10</div>
+            <div class="month-year">1月 / 2026</div>
+            <div class="weekday">星期五</div>
+          </div>
+          <div class="month-title">当月日历</div>
+          <table class="cal">
+            <tr><th>一</th><th>二</th><th>三</th><th>四</th><th>五</th><th>六</th><th class="sun">日</th></tr>
+            <tr><td></td><td></td><td></td><td>1</td><td>2</td><td>3</td><td class="sun">4</td></tr>
+            <tr><td>5</td><td>6</td><td>7</td><td>8</td><td>9</td><td class="curr">10</td><td class="sun">11</td></tr>
+            <tr><td>12</td><td>13</td><td>14</td><td>15</td><td>16</td><td>17</td><td class="sun">18</td></tr>
+            <tr><td>19</td><td>20</td><td>21</td><td>22</td><td>23</td><td>24</td><td class="sun">25</td></tr>
+            <tr><td>26</td><td>27</td><td>28</td><td>29</td><td>30</td><td>31</td><td class="sun"></td></tr>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <strong>设计说明</strong> · 纸感背景、高对比度排版，适配墨水屏观感。今日卡片左侧色条按事件类型区分（工作 / 会议 / 生活 / 生日等），实际生成可改为灰度。7.5 寸右侧：大号日期数字、月年与星期、当月日历，当天深色块高亮。
+  </div>
+</body>
+</html>
